@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>Noble's Health Tracker</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Health" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="appFavicon" rel="icon" type="image/png" href="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      --app-bg: #eff6ff;
+      font-size: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #dbeafe;
+      color: #0f172a;
+      overscroll-behavior-y: none;
+    }
+
+    button, [role="button"], input, select {
+      touch-action: manipulation;
+    }
+
+    button svg {
+      pointer-events: none;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    @media (min-width: 640px) {
+      .app-shell {
+        min-height: 820px;
+        height: 880px;
+        max-height: 94vh;
+      }
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .num-tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .bottom-nav-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 28rem;
+      z-index: 40;
+    }
+
+    @media (min-width: 640px) {
+      .bottom-nav-bar {
+        position: sticky;
+        left: auto;
+        transform: none;
+        max-width: none;
+      }
+    }
+
+    .nav-tab-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+    }
+
+    .nav-tab-btn * {
+      pointer-events: none;
+    }
+
+    @keyframes sheetSlideUp {
+      from {
+        transform: translateY(100%);
+        opacity: 0.7;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    .sheet-animate {
+      animation: sheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #cellSheetModal,
+    #backupSheetModal {
+      display: none;
+    }
+
+    #cellSheetModal.sheet-open,
+    #backupSheetModal.sheet-open {
+      display: flex;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-200 selection:text-blue-950">
+
+  <!-- Centered Mobile Application Shell -->
+  <div class="sm:py-5 flex justify-center items-start min-h-screen">
+    <div class="app-shell w-full max-w-md mx-auto bg-blue-50/60 shadow-2xl sm:rounded-[2.25rem] sm:border sm:border-blue-200 flex flex-col relative overflow-hidden">
+
+      <!-- Toast Feedback Banner -->
+      <div id="toastBanner" class="hidden fixed sm:absolute top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-200">
+        <div class="bg-blue-950 text-white text-sm font-bold px-5 py-3 rounded-full shadow-xl flex items-center gap-2 whitespace-nowrap border border-blue-700">
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-sky-400"></i>
+          <span id="toastText">已儲存紀錄</span>
+        </div>
+      </div>
+
+      <!-- Sticky Top Header -->
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-blue-100 px-4 py-3.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 text-white flex items-center justify-center shadow-sm shadow-blue-600/25 shrink-0">
+            <i data-lucide="heart-pulse" class="w-6 h-6"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-lg font-black tracking-tight text-blue-950 leading-tight truncate">
+              Noble's Health Tracker
+            </h1>
+            <p class="text-xs text-blue-700 font-bold mt-0.5 truncate">
+              血糖隨身紀錄
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Icon-Only JSON File Backup & Restore Center Trigger -->
+          <button id="headerBackupBtn" type="button" aria-label="JSON 檔案備份與還原" title="JSON 檔案備份與還原"
+            class="w-11 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white transition-all shadow-sm flex items-center justify-center">
+            <i data-lucide="folder-sync" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Body -->
+      <main id="mainScrollContainer" class="flex-1 overflow-y-auto px-3.5 pt-4 pb-44 space-y-4">
+
+        <!-- ================================================================== -->
+        <!-- TAB 0: 今日紀錄 (TODAY OVERVIEW)                                   -->
+        <!-- ================================================================== -->
+        <section id="view-today" class="space-y-4">
+          <!-- Top Today Date Banner -->
+          <div class="bg-white rounded-2xl px-4 py-3.5 border border-blue-200 shadow-sm flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                <i data-lucide="calendar" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <p class="text-xs font-extrabold text-blue-700">今天日期</p>
+                <h2 id="todayDateHeaderText" class="text-lg font-black text-blue-950 num-tabular leading-tight mt-0.5">
+                  2026年 11月 28日（週六）
+                </h2>
+              </div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-blue-600 text-white text-xs font-extrabold">今日</span>
+          </div>
+
+          <!-- Today's Glucose Progress Hero Card (Without Date) -->
+          <div id="todayHeroCard" class="bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-900 rounded-3xl p-4 text-white shadow-lg shadow-blue-900/20 space-y-3.5"></div>
+
+          <!-- Today's 4 Glucose Slots Grid -->
+          <div class="bg-white rounded-2xl p-4 border border-blue-100 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-blue-950 flex items-center gap-2">
+                <i data-lucide="droplet" class="w-5 h-5 text-blue-600"></i>
+                <span>今日四時段血糖</span>
+              </h3>
+              <span class="text-xs font-bold text-slate-500">點擊格子新增／修改</span>
+            </div>
+            <div id="todaySlotsGrid" class="grid grid-cols-2 gap-2.5"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================== -->
+        <!-- TAB 1: 血糖 (MONTHLY 4-COLUMN GLUCOSE TABLE)                       -->
+        <!-- ================================================================== -->
+        <section id="view-monthly" class="hidden space-y-3.5">
+          <div class="bg-white rounded-2xl p-3.5 border border-blue-100 shadow-sm flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="prevMonthBtn" type="button" aria-label="上個月"
+                class="w-11 h-11 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-800 transition-all flex items-center justify-center">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+              </button>
+              <h2 id="monthTitleText" class="text-lg font-extrabold text-slate-900 px-2 num-tabular">
+                2026年 11月
+              </h2>
+              <button id="nextMonthBtn" type="button" aria-label="下個月"
+                class="w-11 h-11 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-800 transition-all flex items-center justify-center">
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+              </button>
+            </div>
+            <button id="resetCurrentMonthBtn" type="button"
+              class="hidden min-h-[42px] px-3.5 py-1.5 rounded-xl bg-blue-600 text-white text-sm font-extrabold hover:bg-blue-700 active:scale-95 transition-all">
+              回到本月
+            </button>
+          </div>
+
+          <!-- Legend -->
+          <div class="flex items-center justify-between px-1 text-xs font-extrabold text-slate-600">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>偏低</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>正常</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>偏高</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>過高</span>
+          </div>
+
+          <!-- 5-Column Monthly Glucose Table -->
+          <div class="bg-white rounded-2xl border border-blue-200 shadow-sm overflow-hidden">
+            <div class="grid grid-cols-[68px_repeat(4,minmax(0,1fr))] bg-blue-800 text-white text-xs font-extrabold">
+              <div class="py-3 px-1.5 text-center border-r border-blue-700">日期</div>
+              <div class="py-3 px-1 text-center">空腹</div>
+              <div class="py-3 px-1 text-center">午餐前</div>
+              <div class="py-3 px-1 text-center">晚餐前</div>
+              <div class="py-3 px-1 text-center">睡前</div>
+            </div>
+            <div id="monthlyTableBody" class="divide-y divide-slate-100"></div>
+          </div>
+        </section>
+
+        <!-- ================================================================== -->
+        <!-- TAB 2: 紀錄 (QUICK LOG FORM FOR GLUCOSE)                           -->
+        <!-- ================================================================== -->
+        <section id="view-log" class="hidden space-y-4">
+          <div class="flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-blue-100 shadow-sm">
+            <h2 class="text-base font-extrabold text-blue-950 flex items-center gap-2">
+              <i data-lucide="droplet" class="w-5 h-5 text-blue-600"></i>
+              <span>新增血糖紀錄</span>
+            </h2>
+            <button id="cancelLogBtn" type="button"
+              class="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">
+              返回
+            </button>
+          </div>
+
+          <div id="formErrorBanner" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-sm font-bold px-4 py-3 rounded-xl flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-5 h-5 shrink-0"></i>
+            <span id="formErrorText">請檢查輸入數值</span>
+          </div>
+
+          <!-- Blood Glucose Quick Form -->
+          <form id="glucoseForm" class="bg-white rounded-2xl p-4 border border-blue-100 shadow-sm space-y-4">
+            <div class="flex items-center justify-between bg-blue-50/70 px-3.5 py-2.5 rounded-xl border border-blue-100">
+              <div>
+                <p class="text-xs font-extrabold text-blue-950">即時血糖評估</p>
+                <p id="glucoseLiveDesc" class="text-xs font-semibold text-slate-600 mt-0.5">等待輸入數值</p>
+              </div>
+              <span id="glucoseLiveBadge" class="inline-flex items-center rounded-full border px-3 py-1 text-xs font-extrabold bg-slate-100 text-slate-600 border-slate-200">
+                請輸入數值
+              </span>
+            </div>
+
+            <div>
+              <label for="glucoseValueInput" class="block text-sm font-extrabold text-slate-800 mb-1.5">
+                血糖數值（mmol/L）
+              </label>
+              <div class="relative">
+                <input id="glucoseValueInput" type="number" inputMode="decimal" step="0.1" placeholder="例如：6.2"
+                  class="w-full text-3xl font-black text-slate-900 bg-slate-50 border-2 border-slate-200 focus:border-blue-600 focus:bg-white rounded-2xl px-4 py-3 pr-24 outline-none num-tabular" required />
+                <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-extrabold text-blue-700">mmol/L</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-sm font-extrabold text-slate-800">測量時段</label>
+                <span id="slotAutoHintText" class="text-xs font-bold text-blue-700">自動預設為「空腹」</span>
+              </div>
+              <div id="glucoseSlotGroup" class="grid grid-cols-5 gap-1.5">
+                <button type="button" data-slot="fasting" class="slot-pill min-h-[46px] py-2 px-1 rounded-xl text-xs font-extrabold border">空腹</button>
+                <button type="button" data-slot="before_lunch" class="slot-pill min-h-[46px] py-2 px-1 rounded-xl text-xs font-extrabold border">午餐前</button>
+                <button type="button" data-slot="before_dinner" class="slot-pill min-h-[46px] py-2 px-1 rounded-xl text-xs font-extrabold border">晚餐前</button>
+                <button type="button" data-slot="bedtime" class="slot-pill min-h-[46px] py-2 px-1 rounded-xl text-xs font-extrabold border">睡前</button>
+                <button type="button" data-slot="random" class="slot-pill min-h-[46px] py-2 px-1 rounded-xl text-xs font-extrabold border">隨機</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="glucoseDateInput" class="block text-xs font-extrabold text-slate-700 mb-1">日期</label>
+                <input id="glucoseDateInput" type="date"
+                  class="w-full text-sm font-bold text-slate-800 bg-slate-50 border border-slate-300 focus:border-blue-600 rounded-xl px-3 py-2.5 outline-none" required />
+              </div>
+              <div>
+                <label for="glucoseTimeInput" class="block text-xs font-extrabold text-slate-700 mb-1">時間（可直接輸入）</label>
+                <input id="glucoseTimeInput" type="text" inputMode="numeric" maxlength="5" placeholder="例如 07:30 或 0730"
+                  class="direct-time-input w-full text-base font-black text-slate-900 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white rounded-xl px-3 py-2.5 outline-none num-tabular" required />
+              </div>
+            </div>
+
+            <div>
+              <label for="glucoseNotesInput" class="block text-xs font-extrabold text-slate-700 mb-1">備註（選填）</label>
+              <input id="glucoseNotesInput" type="text" placeholder="飲食或身體狀況..."
+                class="w-full text-sm text-slate-800 bg-slate-50 border border-slate-300 focus:border-blue-600 rounded-xl px-3.5 py-2.5 outline-none" />
+            </div>
+
+            <button type="submit"
+              class="min-h-[54px] w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-extrabold text-base shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2">
+              <i data-lucide="check" class="w-5 h-5"></i>
+              <span>儲存血糖紀錄</span>
+            </button>
+          </form>
+        </section>
+      </main>
+
+      <!-- Fixed Bottom Navigation Bar (2 Tabs — Elderly-Friendly Large Touch Targets) -->
+      <nav aria-label="主導覽列" class="bottom-nav-bar bg-white/98 backdrop-blur-md border-t-2 border-blue-200 shadow-[0_-6px_20px_rgba(15,23,42,0.08)] px-3 pt-2 safe-bottom grid grid-cols-2 gap-2.5 shrink-0">
+        <button type="button" data-tab="today"
+          class="nav-tab-btn min-h-[68px] py-2 px-2 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-blue-800 bg-blue-100/90 border-2 border-blue-300 font-black shadow-xs active:scale-95 transition-all">
+          <i data-lucide="calendar-heart" class="w-6 h-6"></i>
+          <span class="text-sm font-black leading-none tracking-tight">今日紀錄</span>
+        </button>
+
+        <button type="button" data-tab="monthly"
+          class="nav-tab-btn min-h-[68px] py-2 px-2 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-slate-700 hover:bg-slate-100 border-2 border-transparent font-extrabold active:scale-95 transition-all">
+          <i data-lucide="table-2" class="w-6 h-6"></i>
+          <span class="text-sm font-extrabold leading-none tracking-tight">血糖</span>
+        </button>
+      </nav>
+
+      <!-- ================================================================== -->
+      <!-- BOTTOM SHEET MODAL FOR MONTHLY CELL ADD / EDIT / DELETE            -->
+      <!-- ================================================================== -->
+      <div id="cellSheetModal" class="fixed sm:absolute inset-0 z-50 flex-col justify-end bg-slate-900/50 backdrop-blur-[1px]">
+        <div id="cellSheetBackdrop" class="flex-1 w-full"></div>
+        <div class="sheet-animate bg-white rounded-t-3xl p-5 shadow-2xl border-t border-slate-100 max-h-[85vh] overflow-y-auto space-y-4">
+          <div class="w-12 h-1.5 bg-slate-300 rounded-full mx-auto"></div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 id="sheetTitleText" class="text-lg font-extrabold text-slate-900">11/28 • 空腹</h3>
+              <p id="sheetSubtitleText" class="text-sm text-slate-500 mt-0.5">新增或修改此時段血糖數值</p>
+            </div>
+            <button id="closeSheetBtn" type="button" aria-label="關閉"
+              class="w-11 h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <div id="sheetExistingList" class="space-y-2.5"></div>
+
+          <!-- Inline Quick Add / Update Form inside Bottom Sheet -->
+          <form id="sheetQuickForm" class="bg-blue-50/70 rounded-2xl p-4 border border-blue-200/80 space-y-3.5">
+            <p id="sheetFormHeading" class="text-sm font-extrabold text-blue-900">新增此時段血糖</p>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="sheetValueInput" class="block text-xs font-extrabold text-slate-700 mb-1">
+                  血糖數值 (<span id="sheetUnitLabel">mmol/L</span>)
+                </label>
+                <input id="sheetValueInput" type="number" inputMode="decimal" step="0.1" placeholder="6.2"
+                  class="w-full text-2xl font-black text-slate-900 bg-white border border-slate-300 focus:border-blue-600 rounded-xl px-3.5 py-2.5 outline-none num-tabular" required />
+              </div>
+              <div>
+                <label for="sheetTimeInput" class="block text-xs font-extrabold text-slate-700 mb-1">測量時間（可直接打入）</label>
+                <input id="sheetTimeInput" type="text" inputMode="numeric" maxlength="5" placeholder="08:00"
+                  class="direct-time-input w-full text-xl font-black text-slate-900 bg-white border border-slate-300 focus:border-blue-600 rounded-xl px-3.5 py-2.5 outline-none num-tabular" required />
+              </div>
+            </div>
+
+            <div>
+              <label for="sheetNotesInput" class="block text-xs font-extrabold text-slate-700 mb-1">備註（選填）</label>
+              <input id="sheetNotesInput" type="text" placeholder="飲食或身體狀況..."
+                class="w-full text-sm text-slate-900 bg-white border border-slate-300 focus:border-blue-600 rounded-xl px-3.5 py-2.5 outline-none" />
+            </div>
+
+            <button type="submit"
+              class="min-h-[50px] w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-base font-extrabold shadow-sm transition-all flex items-center justify-center gap-2">
+              <i data-lucide="check" class="w-5 h-5"></i>
+              <span>儲存紀錄</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ================================================================== -->
+      <!-- JSON FILE-ONLY BACKUP & RESTORE MODAL SHEET                        -->
+      <!-- ================================================================== -->
+      <div id="backupSheetModal" class="fixed sm:absolute inset-0 z-50 flex-col justify-end bg-slate-900/50 backdrop-blur-[1px]">
+        <div id="backupSheetBackdrop" class="flex-1 w-full"></div>
+        <div class="sheet-animate bg-white rounded-t-3xl p-5 shadow-2xl border-t border-slate-100 max-h-[88vh] overflow-y-auto space-y-4">
+          <div class="w-12 h-1.5 bg-slate-300 rounded-full mx-auto"></div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="folder-sync" class="w-5 h-5 text-blue-600"></i>
+                <span>JSON 檔案備份與還原</span>
+              </h3>
+              <p id="backupRecordSummary" class="text-sm text-slate-600 mt-0.5">目前共有 0 筆健康紀錄</p>
+            </div>
+            <button id="closeBackupSheetBtn" type="button" aria-label="關閉"
+              class="w-11 h-11 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center">
+              <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <!-- Export Section (File Download Only) -->
+          <div class="bg-blue-50/80 rounded-2xl p-4 border border-blue-200/80 space-y-3">
+            <h4 class="text-base font-extrabold text-blue-950 flex items-center gap-2">
+              <i data-lucide="download" class="w-5 h-5 text-blue-600"></i>
+              <span>匯出備份檔案 (.json)</span>
+            </h4>
+            <p class="text-sm text-slate-700 leading-relaxed">
+              將所有血糖紀錄下載成標準 JSON 備份檔案，妥善保存於手機或雲端。
+            </p>
+            <button id="modalExportJsonFileBtn" type="button"
+              class="min-h-[52px] w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-base font-extrabold shadow-sm transition-all flex items-center justify-center gap-2">
+              <i data-lucide="file-json" class="w-5 h-5"></i>
+              <span>下載 .json 備份檔案</span>
+            </button>
+          </div>
+
+          <!-- Import Section (File Upload Only) -->
+          <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/90 space-y-3">
+            <h4 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <i data-lucide="upload" class="w-5 h-5 text-sky-600"></i>
+              <span>從備份檔案還原 (.json)</span>
+            </h4>
+
+            <!-- Import Mode Switcher -->
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-xl text-xs font-extrabold">
+              <button id="importModeMergeBtn" type="button"
+                class="min-h-[42px] py-2 px-2 rounded-lg bg-white text-blue-800 shadow-xs transition-all">
+                智慧合併（保留現有）
+              </button>
+              <button id="importModeReplaceBtn" type="button"
+                class="min-h-[42px] py-2 px-2 rounded-lg text-slate-700 hover:text-slate-900 transition-all">
+                覆蓋還原（取代全部）
+              </button>
+            </div>
+
+            <input id="importJsonFileInput" type="file" accept=".json,application/json" class="hidden" />
+            <button id="modalSelectJsonFileBtn" type="button"
+              class="min-h-[52px] w-full py-3 px-4 rounded-xl bg-white hover:bg-sky-50 active:scale-[0.99] text-blue-800 text-base font-extrabold border-2 border-blue-300 transition-all flex items-center justify-center gap-2">
+              <i data-lucide="folder-open" class="w-5 h-5"></i>
+              <span>選擇本機 .json 備份檔匯入</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- APPLICATION JAVASCRIPT                                                 -->
+  <!-- ====================================================================== -->
+  <script>
+    (function () {
+      const STORAGE_KEY = 'vitaltrack_tw_readings_v5_4months_pdf';
+      const STORAGE_INIT_KEY = 'vitaltrack_tw_initialized_v5_4months_pdf';
+      const MGDL_PER_MMOL = 18.0182;
+
+      const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+      const PRIMARY_SLOTS = [
+        { id: 'fasting', label: '空腹', defaultTime: '09:00' },
+        { id: 'before_lunch', label: '午餐前', defaultTime: '13:00' },
+        { id: 'before_dinner', label: '晚餐前', defaultTime: '19:00' },
+        { id: 'bedtime', label: '睡前', defaultTime: '22:00' }
+      ];
+
+      const ALL_SLOTS = [
+        ...PRIMARY_SLOTS,
+        { id: 'random', label: '隨機', defaultTime: '15:00' }
+      ];
+
+      function buildSampleReadings() {
+        const year = 2026;
+        const entries = [];
+        let counter = 1;
+
+        const addSlotReading = (monthZeroBased, dayNum, slotId, mmolVal) => {
+          if (mmolVal === null || mmolVal === undefined || mmolVal === '') return;
+          const slotMeta = PRIMARY_SLOTS.find((s) => s.id === slotId) || PRIMARY_SLOTS[0];
+          const [hh, mm] = slotMeta.defaultTime.split(':').map(Number);
+          const dt = new Date(year, monthZeroBased, dayNum, hh, mm, 0);
+          entries.push({
+            id: `pdf-g-${counter++}`,
+            type: 'glucose',
+            mgDl: Math.round(mmolVal * MGDL_PER_MMOL),
+            originalValue: String(mmolVal),
+            originalUnit: 'mmol/L',
+            slot: slotId,
+            timestamp: dt.toISOString(),
+            notes: '',
+            isSample: true
+          });
+        };
+
+        // September (9月.pdf - month index 8)
+        const septRows = [
+          [1, 5.0, 5.4, null, 8.4],
+          [2, 6.6, null, 7.9, 7.0],
+          [3, 6.5, 5.5, 6.4, 10.2],
+          [4, 6.2, 8.4, 7.6, 8.6],
+          [5, 5.9, 5.6, 7.9, 8.9],
+          [6, 5.6, 8.7, 8.7, 11.4],
+          [7, 5.3, null, 7.3, 8.9],
+          [8, 5.7, 8.2, null, 11.0],
+          [9, 5.6, 5.8, null, 11.5],
+          [10, 5.7, 10.0, null, 12.0],
+          [11, 6.6, 9.8, 10.8, 9.9],
+          [12, 5.6, 7.0, null, null],
+          [13, 7.0, 10.0, 6.7, 7.9],
+          [14, 7.0, 9.9, 8.9, 11.5],
+          [15, 6.6, 9.2, 8.8, 8.8],
+          [16, 7.0, 6.3, null, 12.0],
+          [17, 6.8, 9.0, 10.0, 12.0],
+          [18, 6.7, null, 9.7, 12.0],
+          [19, 6.7, null, 7.9, 8.5],
+          [20, 5.7, null, 8.3, 10.7],
+          [21, 5.8, 7.5, null, 12.0],
+          [22, 7.0, null, 6.8, 9.9],
+          [23, 6.6, 8.1, null, 12.2],
+          [24, 6.3, 6.4, 11.0, 9.2],
+          [25, 6.2, 8.8, 6.0, 12.0],
+          [26, 7.0, 8.1, 10.0, 11.8],
+          [27, 6.4, 6.1, 5.4, 9.9],
+          [28, 6.9, 5.2, 9.4, 11.0],
+          [29, 5.7, 6.2, 6.1, 10.8],
+          [30, 6.2, 6.6, 9.0, 9.9]
+        ];
+        septRows.forEach(([d, f, l, dn, b]) => {
+          addSlotReading(8, d, 'fasting', f);
+          addSlotReading(8, d, 'before_lunch', l);
+          addSlotReading(8, d, 'before_dinner', dn);
+          addSlotReading(8, d, 'bedtime', b);
+        });
+
+        // October (10月.pdf - month index 9)
+        const octRows = [
+          [1, 9.0, 6.0, 10.8, 11.8],
+          [2, 6.5, 6.2, 5.7, 11.0],
+          [3, 5.7, 8.8, 8.6, 9.9],
+          [4, 5.3, 9.1, 7.7, 8.6],
+          [5, 6.2, null, 5.6, 9.6],
+          [6, 5.5, 7.7, 8.6, 6.8],
+          [7, 7.0, null, 9.0, 6.4],
+          [8, 5.4, 7.1, 9.5, 12.0],
+          [9, 6.6, 5.8, null, 10.8],
+          [10, 9.5, 6.1, null, 11.0],
+          [11, 7.0, 7.6, 6.1, 10.3],
+          [12, 6.8, 6.4, 5.7, 8.0],
+          [13, 6.1, 8.3, 9.2, 7.3],
+          [14, 6.2, 10.0, 6.6, 10.1],
+          [15, 6.1, null, 7.5, 8.7],
+          [16, 6.3, null, 6.7, 11.4],
+          [17, 7.0, null, 5.6, 10.5],
+          [18, 7.0, 7.1, 9.0, 11.4],
+          [19, 5.3, 6.9, 7.2, 8.2],
+          [20, 6.1, 8.5, 8.8, 6.1],
+          [21, 6.3, 9.0, 11.0, 7.9],
+          [22, 6.4, 6.1, 6.9, 10.6],
+          [23, 9.1, 5.8, 8.1, 7.1],
+          [24, 5.6, 8.8, 10.0, 7.6],
+          [25, 5.7, 7.2, 8.7, 6.2],
+          [26, 5.3, 4.6, 8.2, 5.3],
+          [27, 5.4, 6.8, 5.6, 9.0],
+          [28, 5.8, 9.0, null, 5.8],
+          [29, 6.9, 8.6, 6.7, 9.1],
+          [30, 7.0, 10.0, 6.1, 9.1],
+          [31, 6.5, 6.1, 4.9, 9.6]
+        ];
+        octRows.forEach(([d, f, l, dn, b]) => {
+          addSlotReading(9, d, 'fasting', f);
+          addSlotReading(9, d, 'before_lunch', l);
+          addSlotReading(9, d, 'before_dinner', dn);
+          addSlotReading(9, d, 'bedtime', b);
+        });
+
+        // November (11月.pdf - month index 10)
+        const novRows = [
+          [1, 6.8, null, 7.1, 6.3],
+          [2, 6.3, null, 9.3, 9.7],
+          [3, 5.7, 7.3, 9.3, 7.2],
+          [4, 5.6, 7.8, 6.8, 7.1],
+          [5, 6.2, null, 7.5, 10.7],
+          [6, 5.6, 6.8, 9.1, 7.0],
+          [7, 6.2, 7.2, 11.0, 8.1],
+          [8, 6.2, 9.0, 9.1, 11.5],
+          [9, 6.1, 7.1, 7.4, 11.1],
+          [10, 6.2, 9.0, 10.5, 10.5],
+          [11, 6.1, 6.8, 10.0, 11.3],
+          [12, 6.2, 5.2, 10.1, 9.7],
+          [13, 5.2, 9.8, 5.3, 7.0],
+          [14, 6.2, 9.0, 10.0, 11.2],
+          [15, 6.3, 7.7, 8.6, 9.4],
+          [16, 6.2, 5.4, 10.0, 11.1],
+          [17, 4.7, 8.0, 7.2, 7.7],
+          [18, 5.4, null, 7.9, 11.0],
+          [19, 5.1, 8.6, 7.9, 7.8],
+          [20, 5.1, null, 6.2, 7.4],
+          [21, 5.8, 7.7, 5.8, 7.8],
+          [22, 5.1, 6.8, 5.0, 7.7],
+          [23, 6.1, 5.7, 4.8, 10.0],
+          [24, 5.9, null, 9.7, 11.5],
+          [25, 6.7, 6.1, 10.5, 10.1],
+          [26, 6.5, null, 11.0, 9.4],
+          [27, 6.2, 7.8, 10.6, 11.3],
+          [28, 6.3, 11.0, 4.2, 7.5],
+          [29, 5.4, 10.0, 10.6, 11.0],
+          [30, 7.0, null, 6.3, 8.5]
+        ];
+        novRows.forEach(([d, f, l, dn, b]) => {
+          addSlotReading(10, d, 'fasting', f);
+          addSlotReading(10, d, 'before_lunch', l);
+          addSlotReading(10, d, 'before_dinner', dn);
+          addSlotReading(10, d, 'bedtime', b);
+        });
+
+        // December (12月.pdf - month index 11)
+        const decRows = [
+          [1, 5.4, 6.1, 7.1, 9.4],
+          [2, 5.2, 7.2, null, 10.3],
+          [3, 5.2, 7.2, 7.1, 7.1],
+          [4, 5.7, 8.2, 8.7, 7.8],
+          [5, 5.7, null, 8.3, 6.8],
+          [6, 6.3, null, 6.5, 7.7],
+          [7, 6.5, 11.0, 10.3, 11.1],
+          [8, 5.7, 8.3, 7.4, 10.0],
+          [9, 5.4, 5.4, 9.9, 11.2],
+          [10, 5.7, null, 9.6, 11.5],
+          [11, 7.0, 5.1, 6.9, 9.0],
+          [12, 5.8, 7.7, null, null]
+        ];
+        decRows.forEach(([d, f, l, dn, b]) => {
+          addSlotReading(11, d, 'fasting', f);
+          addSlotReading(11, d, 'before_lunch', l);
+          addSlotReading(11, d, 'before_dinner', dn);
+          addSlotReading(11, d, 'bedtime', b);
+        });
+
+        return entries;
+      }
+
+      // ======================================================================
+      // STATE & PERSISTENCE
+      // ======================================================================
+      let readings = [];
+      let activeTab = 'today';
+      let returnTabAfterLog = 'today';
+      let selectedYear = 2026;
+      let selectedMonth = 11; // December (matches 12/12 latest PDF date)
+      let selectedFormSlot = 'fasting';
+      let activeSheetContext = null;
+      let importMode = 'merge';
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              readings = parsed;
+              return;
+            }
+          }
+          const initialized = localStorage.getItem(STORAGE_INIT_KEY);
+          if (!initialized) {
+            readings = buildSampleReadings();
+            localStorage.setItem(STORAGE_INIT_KEY, 'true');
+            saveState();
+          } else {
+            readings = [];
+          }
+        } catch (err) {
+          readings = buildSampleReadings();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(readings));
+        } catch (err) {
+          // Ignore storage quota errors
+        }
+      }
+
+      // ======================================================================
+      // HELPER FUNCTIONS
+      // ======================================================================
+      function safeCreateIcons() {
+        try {
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+          }
+        } catch (err) {
+          // Ignore icon rendering issues
+        }
+      }
+
+      function showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        const textEl = document.getElementById('toastText');
+        if (!banner || !textEl) return;
+        textEl.textContent = msg;
+        banner.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, 2400);
+      }
+
+      function toLocalDateKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function toLocalTimeStr(dateObj) {
+        const hh = String(dateObj.getHours()).padStart(2, '0');
+        const mm = String(dateObj.getMinutes()).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      function parseDirectTimeInput(rawStr) {
+        if (!rawStr) return null;
+        const cleaned = String(rawStr).trim().replace(/：/g, ':');
+        if (/^\d{4}$/.test(cleaned)) {
+          const hh = parseInt(cleaned.slice(0, 2), 10);
+          const mm = parseInt(cleaned.slice(2, 4), 10);
+          if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+          }
+          return null;
+        }
+        const match = cleaned.match(/^(\d{1,2}):(\d{1,2})$/);
+        if (match) {
+          const hh = parseInt(match[1], 10);
+          const mm = parseInt(match[2], 10);
+          if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+          }
+        }
+        return null;
+      }
+
+      function formatGlucose(mgDl) {
+        if (mgDl === null || mgDl === undefined || isNaN(mgDl)) return '—';
+        return (mgDl / MGDL_PER_MMOL).toFixed(1);
+      }
+
+      function resolveSlot(entry) {
+        if (entry.slot && ALL_SLOTS.some((s) => s.id === entry.slot)) {
+          return entry.slot;
+        }
+        const dt = new Date(entry.timestamp);
+        const mins = dt.getHours() * 60 + dt.getMinutes();
+        if (mins < 11 * 60) return 'fasting';
+        if (mins < 16 * 60) return 'before_lunch';
+        if (mins < 21 * 60) return 'before_dinner';
+        return 'bedtime';
+      }
+
+      function getSlotLabel(slotId) {
+        const found = ALL_SLOTS.find((s) => s.id === slotId);
+        return found ? found.label : '空腹';
+      }
+
+      function classifyGlucose(mgDl, slotId) {
+        if (!mgDl || isNaN(mgDl) || mgDl <= 0) {
+          return {
+            label: '請輸入數值',
+            tone: 'neutral',
+            desc: '等待輸入數值',
+            cellClass: 'bg-slate-100 text-slate-700 border-slate-200',
+            badgeClass: 'bg-slate-100 text-slate-600 border-slate-200'
+          };
+        }
+        const mmol = mgDl / MGDL_PER_MMOL;
+        if (mmol < 3.9) {
+          return {
+            label: '偏低',
+            tone: 'blue',
+            desc: '低於 3.9 mmol/L，請留意低血糖',
+            cellClass: 'bg-sky-50 text-sky-800 border-sky-300',
+            badgeClass: 'bg-sky-100 text-sky-800 border-sky-300'
+          };
+        }
+        const isFasting = slotId === 'fasting';
+        if (isFasting) {
+          if (mmol <= 6.1) {
+            return {
+              label: '正常',
+              tone: 'emerald',
+              desc: '理想空腹範圍 (3.9–6.1 mmol/L)',
+              cellClass: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+              badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300'
+            };
+          }
+          if (mmol <= 7.0) {
+            return {
+              label: '偏高',
+              tone: 'amber',
+              desc: '空腹略偏高 (6.2–7.0 mmol/L)',
+              cellClass: 'bg-amber-50 text-amber-800 border-amber-300',
+              badgeClass: 'bg-amber-100 text-amber-800 border-amber-300'
+            };
+          }
+          return {
+            label: '過高',
+            tone: 'rose',
+            desc: '空腹偏高 (> 7.0 mmol/L)',
+            cellClass: 'bg-rose-50 text-rose-800 border-rose-300',
+            badgeClass: 'bg-rose-100 text-rose-800 border-rose-300'
+          };
+        }
+
+        if (mmol <= 7.8) {
+          return {
+            label: '正常',
+            tone: 'emerald',
+            desc: '符合目標範圍 (3.9–7.8 mmol/L)',
+            cellClass: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+            badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300'
+          };
+        }
+        if (mmol <= 10.0) {
+          return {
+            label: '偏高',
+            tone: 'amber',
+            desc: '血糖略高 (7.9–10.0 mmol/L)',
+            cellClass: 'bg-amber-50 text-amber-800 border-amber-300',
+            badgeClass: 'bg-amber-100 text-amber-800 border-amber-300'
+          };
+        }
+        return {
+          label: '過高',
+          tone: 'rose',
+          desc: '血糖過高 (> 10.0 mmol/L)',
+          cellClass: 'bg-rose-50 text-rose-800 border-rose-300',
+          badgeClass: 'bg-rose-100 text-rose-800 border-rose-300'
+        };
+      }
+
+      function getReferenceTodayDate() {
+        // Anchor "Today" to the latest recorded date (2026-12-12) if current system year differs or default to 2026-12-12
+        const glucoseList = readings.filter((r) => r.type === 'glucose');
+        if (glucoseList.length > 0) {
+          const sorted = [...glucoseList].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+          const latestDt = new Date(sorted[0].timestamp);
+          return new Date(latestDt.getFullYear(), latestDt.getMonth(), latestDt.getDate());
+        }
+        return new Date(2026, 11, 12);
+      }
+
+      // ======================================================================
+      // VIEW SWITCHING
+      // ======================================================================
+      function switchTab(tabName) {
+        activeTab = tabName;
+        const views = {
+          today: document.getElementById('view-today'),
+          monthly: document.getElementById('view-monthly'),
+          log: document.getElementById('view-log')
+        };
+
+        Object.entries(views).forEach(([key, el]) => {
+          if (!el) return;
+          if (key === tabName) {
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          const isMatch = btn.dataset.tab === tabName;
+          if (isMatch) {
+            btn.className =
+              'nav-tab-btn min-h-[68px] py-2 px-2 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-blue-800 bg-blue-100/90 border-2 border-blue-300 font-black shadow-xs active:scale-95 transition-all';
+          } else {
+            btn.className =
+              'nav-tab-btn min-h-[68px] py-2 px-2 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-slate-700 hover:bg-slate-100 border-2 border-transparent font-extrabold active:scale-95 transition-all';
+          }
+        });
+
+        if (tabName === 'today') renderTodayView();
+        if (tabName === 'monthly') renderMonthlyView();
+
+        const scrollEl = document.getElementById('mainScrollContainer');
+        if (scrollEl) scrollEl.scrollTop = 0;
+        safeCreateIcons();
+      }
+
+      function openQuickLog({ dateKey = null, slotId = 'fasting', fromTab = activeTab } = {}) {
+        returnTabAfterLog = fromTab === 'log' ? 'today' : fromTab;
+        const refToday = getReferenceTodayDate();
+        const targetDateKey = dateKey || toLocalDateKey(refToday);
+        const slotMeta = ALL_SLOTS.find((s) => s.id === slotId) || ALL_SLOTS[0];
+
+        document.getElementById('formErrorBanner').classList.add('hidden');
+        document.getElementById('glucoseValueInput').value = '';
+        document.getElementById('glucoseNotesInput').value = '';
+        document.getElementById('glucoseDateInput').value = targetDateKey;
+        document.getElementById('glucoseTimeInput').value = slotMeta.defaultTime;
+
+        setSelectedFormSlot(slotMeta.id);
+        updateLiveGlucoseBanner();
+        switchTab('log');
+      }
+
+      function setSelectedFormSlot(slotId) {
+        selectedFormSlot = slotId;
+        const slotMeta = ALL_SLOTS.find((s) => s.id === slotId) || ALL_SLOTS[0];
+        const hintEl = document.getElementById('slotAutoHintText');
+        if (hintEl) hintEl.textContent = `已選「${slotMeta.label}」`;
+
+        document.querySelectorAll('#glucoseSlotGroup .slot-pill').forEach((btn) => {
+          const active = btn.dataset.slot === slotId;
+          btn.className = active
+            ? 'slot-pill min-h-[46px] py-2 px-1 rounded-xl text-xs font-extrabold border bg-blue-600 text-white border-blue-600 shadow-xs'
+            : 'slot-pill min-h-[46px] py-2 px-1 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+        });
+      }
+
+      function updateLiveGlucoseBanner() {
+        const val = parseFloat(document.getElementById('glucoseValueInput').value);
+        const mgDl = isNaN(val) ? NaN : val * MGDL_PER_MMOL;
+        const status = classifyGlucose(mgDl, selectedFormSlot);
+
+        const descEl = document.getElementById('glucoseLiveDesc');
+        const badgeEl = document.getElementById('glucoseLiveBadge');
+        if (descEl) descEl.textContent = status.desc;
+        if (badgeEl) {
+          badgeEl.textContent = status.label;
+          badgeEl.className = `inline-flex items-center rounded-full border px-3 py-1 text-xs font-extrabold ${status.badgeClass}`;
+        }
+      }
+
+      // ======================================================================
+      // RENDER TODAY VIEW
+      // ======================================================================
+      function renderTodayView() {
+        const refToday = getReferenceTodayDate();
+        const todayKey = toLocalDateKey(refToday);
+        const weekday = WEEKDAYS[refToday.getDay()];
+
+        const headerDateEl = document.getElementById('todayDateHeaderText');
+        if (headerDateEl) {
+          headerDateEl.textContent = `${refToday.getFullYear()}年 ${refToday.getMonth() + 1}月 ${refToday.getDate()}日（週${weekday}）`;
+        }
+
+        const todayEntries = readings
+          .filter((r) => r.type === 'glucose' && toLocalDateKey(new Date(r.timestamp)) === todayKey)
+          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+        const slotMap = {
+          fasting: [],
+          before_lunch: [],
+          before_dinner: [],
+          bedtime: []
+        };
+
+        todayEntries.forEach((entry) => {
+          const sId = resolveSlot(entry);
+          if (slotMap[sId]) slotMap[sId].push(entry);
+        });
+
+        const completedCount = PRIMARY_SLOTS.filter((s) => slotMap[s.id].length > 0).length;
+        const nextPendingSlot = PRIMARY_SLOTS.find((s) => slotMap[s.id].length === 0) || null;
+        const progressPct = Math.round((completedCount / PRIMARY_SLOTS.length) * 100);
+
+        const heroEl = document.getElementById('todayHeroCard');
+        if (heroEl) {
+          heroEl.innerHTML = `
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-xs font-extrabold text-blue-200 tracking-wide">今日血糖進度</p>
+                <div class="flex items-baseline gap-2 mt-1">
+                  <span class="text-3xl font-black num-tabular">${completedCount} / 4</span>
+                  <span class="text-sm font-bold text-blue-200">個時段已測</span>
+                </div>
+              </div>
+              ${
+                nextPendingSlot
+                  ? `<button type="button" data-quick-slot="${nextPendingSlot.id}"
+                      class="min-h-[48px] px-4 py-2.5 rounded-2xl bg-white text-blue-900 hover:bg-blue-50 active:scale-95 text-sm font-black shadow-md flex items-center gap-1.5 transition-all">
+                      <i data-lucide="plus-circle" class="w-4 h-4 text-blue-600"></i>
+                      <span>測${nextPendingSlot.label}</span>
+                    </button>`
+                  : `<span class="px-3.5 py-2 rounded-2xl bg-emerald-500/25 border border-emerald-300/40 text-emerald-100 text-xs font-extrabold">
+                      今日四次已完成
+                    </span>`
+              }
+            </div>
+            <div class="w-full h-2.5 bg-blue-950/60 rounded-full overflow-hidden">
+              <div class="h-full bg-sky-400 rounded-full transition-all duration-300" style="width: ${progressPct}%"></div>
+            </div>
+          `;
+        }
+
+        const gridEl = document.getElementById('todaySlotsGrid');
+        if (gridEl) {
+          gridEl.innerHTML = PRIMARY_SLOTS.map((slot) => {
+            const list = slotMap[slot.id];
+            const latest = list.length > 0 ? list[list.length - 1] : null;
+            if (!latest) {
+              return `
+                <button type="button" data-today-cell-slot="${slot.id}"
+                  class="min-h-[104px] p-3.5 rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/40 hover:bg-blue-50 active:scale-[0.98] flex flex-col justify-between text-left transition-all">
+                  <div class="flex items-center justify-between w-full">
+                    <span class="text-sm font-extrabold text-blue-950">${slot.label}</span>
+                    <span class="text-xs font-bold text-blue-500">${slot.defaultTime}</span>
+                  </div>
+                  <div class="flex items-center justify-between w-full mt-2">
+                    <span class="text-sm font-bold text-slate-400">尚未測量</span>
+                    <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                      <i data-lucide="plus" class="w-4 h-4"></i>
+                    </span>
+                  </div>
+                </button>
+              `;
+            }
+
+            const status = classifyGlucose(latest.mgDl, slot.id);
+            const timeStr = toLocalTimeStr(new Date(latest.timestamp));
+            return `
+              <button type="button" data-today-cell-slot="${slot.id}"
+                class="min-h-[104px] p-3.5 rounded-2xl border-2 ${status.cellClass} active:scale-[0.98] flex flex-col justify-between text-left transition-all shadow-2xs">
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-sm font-extrabold">${slot.label}</span>
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-white/80">${status.label}</span>
+                </div>
+                <div class="flex items-baseline justify-between w-full mt-2">
+                  <div>
+                    <span class="text-2xl font-black num-tabular">${formatGlucose(latest.mgDl)}</span>
+                    <span class="text-[11px] font-bold opacity-80 ml-0.5">mmol/L</span>
+                  </div>
+                  <span class="text-xs font-bold opacity-75 num-tabular">${timeStr}</span>
+                </div>
+              </button>
+            `;
+          }).join('');
+        }
+
+        safeCreateIcons();
+      }
+
+      // ======================================================================
+      // RENDER MONTHLY 4-COLUMN GLUCOSE TABLE
+      // ======================================================================
+      function renderMonthlyView() {
+        const titleEl = document.getElementById('monthTitleText');
+        if (titleEl) {
+          titleEl.textContent = `${selectedYear}年 ${selectedMonth + 1}月`;
+        }
+
+        const refToday = getReferenceTodayDate();
+        const resetBtn = document.getElementById('resetCurrentMonthBtn');
+        if (resetBtn) {
+          const isCurrent =
+            selectedYear === refToday.getFullYear() && selectedMonth === refToday.getMonth();
+          resetBtn.classList.toggle('hidden', isCurrent);
+        }
+
+        const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate();
+        const todayKey = toLocalDateKey(refToday);
+
+        const monthEntries = readings.filter((r) => {
+          if (r.type !== 'glucose') return false;
+          const dt = new Date(r.timestamp);
+          return dt.getFullYear() === selectedYear && dt.getMonth() === selectedMonth;
+        });
+
+        const dayMap = new Map();
+        monthEntries.forEach((r) => {
+          const dt = new Date(r.timestamp);
+          const dKey = toLocalDateKey(dt);
+          const slotId = resolveSlot(r);
+          if (!dayMap.has(dKey)) {
+            dayMap.set(dKey, { fasting: [], before_lunch: [], before_dinner: [], bedtime: [] });
+          }
+          if (dayMap.get(dKey)[slotId]) {
+            dayMap.get(dKey)[slotId].push(r);
+          }
+        });
+
+        dayMap.forEach((slotsObj) => {
+          Object.keys(slotsObj).forEach((k) => {
+            slotsObj[k].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+          });
+        });
+
+        const tbody = document.getElementById('monthlyTableBody');
+        if (!tbody) return;
+
+        const rowsHtml = [];
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateObj = new Date(selectedYear, selectedMonth, d);
+          const dKey = toLocalDateKey(dateObj);
+          const weekday = WEEKDAYS[dateObj.getDay()];
+          const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+          const isToday = dKey === todayKey;
+          const dateLabel = `${String(selectedMonth + 1).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
+          const slotsObj = dayMap.get(dKey) || {
+            fasting: [],
+            before_lunch: [],
+            before_dinner: [],
+            bedtime: []
+          };
+
+          const rowBg = isToday
+            ? 'bg-blue-50/70'
+            : isWeekend
+            ? 'bg-slate-50/60'
+            : 'bg-white';
+
+          const cellsHtml = PRIMARY_SLOTS.map((slot) => {
+            const list = slotsObj[slot.id] || [];
+            const latest = list.length > 0 ? list[list.length - 1] : null;
+            if (!latest) {
+              return `
+                <button type="button" data-cell-date="${dKey}" data-cell-slot="${slot.id}"
+                  class="p-1.5 flex items-center justify-center focus:outline-none">
+                  <span class="w-full h-10 rounded-xl border border-dashed border-slate-200 hover:border-blue-400 hover:bg-blue-50/60 flex items-center justify-center text-slate-300 text-xs font-bold transition-colors">
+                    —
+                  </span>
+                </button>
+              `;
+            }
+
+            const status = classifyGlucose(latest.mgDl, slot.id);
+            return `
+              <button type="button" data-cell-date="${dKey}" data-cell-slot="${slot.id}"
+                class="p-1.5 flex items-center justify-center focus:outline-none">
+                <span class="relative w-full h-10 rounded-xl border ${status.cellClass} flex items-center justify-center text-sm font-black num-tabular active:scale-95 transition-transform">
+                  ${formatGlucose(latest.mgDl)}
+                  ${
+                    list.length > 1
+                      ? `<span class="absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full bg-slate-800 text-white text-[9px] font-bold flex items-center justify-center">+${list.length - 1}</span>`
+                      : ''
+                  }
+                </span>
+              </button>
+            `;
+          }).join('');
+
+          rowsHtml.push(`
+            <div class="grid grid-cols-[68px_repeat(4,minmax(0,1fr))] items-stretch ${rowBg}">
+              <div class="py-2 px-1 border-r border-slate-100 flex flex-col items-center justify-center">
+                <span class="text-xs font-extrabold num-tabular ${isToday ? 'text-blue-700' : 'text-slate-800'}">${dateLabel}</span>
+                <span class="mt-0.5 text-[10px] font-extrabold px-1.5 rounded ${
+                  isToday
+                    ? 'bg-blue-600 text-white'
+                    : isWeekend
+                    ? 'bg-rose-50 text-rose-600'
+                    : 'text-slate-400'
+                }">${isToday ? '今天' : weekday}</span>
+              </div>
+              ${cellsHtml}
+            </div>
+          `);
+        }
+
+        tbody.innerHTML = rowsHtml.join('');
+      }
+
+      // ======================================================================
+      // CELL DETAIL BOTTOM SHEET MODAL
+      // ======================================================================
+      function openCellSheet(dateKey, slotId) {
+        activeSheetContext = { dateKey, slotId };
+        const [y, m, d] = dateKey.split('-').map(Number);
+        const slotMeta = PRIMARY_SLOTS.find((s) => s.id === slotId) || PRIMARY_SLOTS[0];
+
+        document.getElementById('sheetTitleText').textContent = `${m}/${d} • ${slotMeta.label}`;
+        document.getElementById('sheetSubtitleText').textContent = '檢視、修改或新增此時段血糖';
+        document.getElementById('sheetValueInput').value = '';
+        document.getElementById('sheetTimeInput').value = slotMeta.defaultTime;
+        document.getElementById('sheetNotesInput').value = '';
+
+        renderCellSheetList();
+
+        const modal = document.getElementById('cellSheetModal');
+        modal.classList.add('sheet-open');
+        safeCreateIcons();
+      }
+
+      function closeCellSheet() {
+        const modal = document.getElementById('cellSheetModal');
+        modal.classList.remove('sheet-open');
+        activeSheetContext = null;
+      }
+
+      function renderCellSheetList() {
+        if (!activeSheetContext) return;
+        const { dateKey, slotId } = activeSheetContext;
+        const listEl = document.getElementById('sheetExistingList');
+        const headingEl = document.getElementById('sheetFormHeading');
+
+        const matching = readings
+          .filter(
+            (r) =>
+              r.type === 'glucose' &&
+              toLocalDateKey(new Date(r.timestamp)) === dateKey &&
+              resolveSlot(r) === slotId
+          )
+          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+
+        if (matching.length === 0) {
+          listEl.innerHTML = '';
+          headingEl.textContent = '新增此時段血糖';
+          return;
+        }
+
+        headingEl.textContent = '再新增一筆此時段紀錄';
+        const latest = matching[matching.length - 1];
+        document.getElementById('sheetValueInput').value = formatGlucose(latest.mgDl);
+        document.getElementById('sheetTimeInput').value = toLocalTimeStr(new Date(latest.timestamp));
+        document.getElementById('sheetNotesInput').value = latest.notes || '';
+
+        listEl.innerHTML = matching
+          .map((item) => {
+            const status = classifyGlucose(item.mgDl, slotId);
+            const timeStr = toLocalTimeStr(new Date(item.timestamp));
+            return `
+              <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xl font-black text-slate-900 num-tabular">${formatGlucose(item.mgDl)} mmol/L</span>
+                    <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full border ${status.badgeClass}">${status.label}</span>
+                  </div>
+                  <p class="text-xs font-bold text-slate-500 mt-1">
+                    測量時間：${timeStr}${item.notes ? ` • ${item.notes}` : ''}
+                  </p>
+                </div>
+                <button type="button" data-delete-reading-id="${item.id}" aria-label="刪除此筆紀錄"
+                  class="min-h-[44px] px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-extrabold border border-rose-200 flex items-center gap-1">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  <span>刪除</span>
+                </button>
+              </div>
+            `;
+          })
+          .join('');
+
+        safeCreateIcons();
+      }
+
+      // ======================================================================
+      // JSON BACKUP & RESTORE MODAL
+      // ======================================================================
+      function openBackupSheet() {
+        const summaryEl = document.getElementById('backupRecordSummary');
+        if (summaryEl) {
+          summaryEl.textContent = `目前共有 ${readings.length} 筆血糖紀錄`;
+        }
+        document.getElementById('backupSheetModal').classList.add('sheet-open');
+        safeCreateIcons();
+      }
+
+      function closeBackupSheet() {
+        document.getElementById('backupSheetModal').classList.remove('sheet-open');
+      }
+
+      function setImportMode(mode) {
+        importMode = mode;
+        const mergeBtn = document.getElementById('importModeMergeBtn');
+        const replaceBtn = document.getElementById('importModeReplaceBtn');
+        if (mode === 'merge') {
+          mergeBtn.className =
+            'min-h-[42px] py-2 px-2 rounded-lg bg-white text-blue-800 shadow-xs transition-all';
+          replaceBtn.className =
+            'min-h-[42px] py-2 px-2 rounded-lg text-slate-700 hover:text-slate-900 transition-all';
+        } else {
+          replaceBtn.className =
+            'min-h-[42px] py-2 px-2 rounded-lg bg-white text-rose-700 shadow-xs transition-all';
+          mergeBtn.className =
+            'min-h-[42px] py-2 px-2 rounded-lg text-slate-700 hover:text-slate-900 transition-all';
+        }
+      }
+
+      function exportJsonBackup() {
+        const payload = {
+          app: "Noble's Health Tracker",
+          exportedAt: new Date().toISOString(),
+          readings
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Nobles_Health_Tracker_Backup_${toLocalDateKey(new Date())}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('已下載 JSON 備份檔');
+      }
+
+      // ======================================================================
+      // EVENT LISTENERS
+      // ======================================================================
+      function bindEvents() {
+        // Bottom Navigation Bar
+        document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            switchTab(btn.dataset.tab);
+          });
+        });
+
+        // Today View Clicks
+        const viewToday = document.getElementById('view-today');
+        if (viewToday) {
+          viewToday.addEventListener('click', (e) => {
+            const quickBtn = e.target.closest('[data-quick-slot]');
+            if (quickBtn) {
+              const refToday = getReferenceTodayDate();
+              openQuickLog({
+                dateKey: toLocalDateKey(refToday),
+                slotId: quickBtn.dataset.quickSlot,
+                fromTab: 'today'
+              });
+              return;
+            }
+            const cellBtn = e.target.closest('[data-today-cell-slot]');
+            if (cellBtn) {
+              const refToday = getReferenceTodayDate();
+              openCellSheet(toLocalDateKey(refToday), cellBtn.dataset.todayCellSlot);
+            }
+          });
+        }
+
+        // Monthly View Controls
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+          if (selectedMonth === 0) {
+            selectedYear -= 1;
+            selectedMonth = 11;
+          } else {
+            selectedMonth -= 1;
+          }
+          renderMonthlyView();
+        });
+
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+          if (selectedMonth === 11) {
+            selectedYear += 1;
+            selectedMonth = 0;
+          } else {
+            selectedMonth += 1;
+          }
+          renderMonthlyView();
+        });
+
+        document.getElementById('resetCurrentMonthBtn').addEventListener('click', () => {
+          const refToday = getReferenceTodayDate();
+          selectedYear = refToday.getFullYear();
+          selectedMonth = refToday.getMonth();
+          renderMonthlyView();
+        });
+
+        document.getElementById('monthlyTableBody').addEventListener('click', (e) => {
+          const cellBtn = e.target.closest('[data-cell-date]');
+          if (!cellBtn) return;
+          openCellSheet(cellBtn.dataset.cellDate, cellBtn.dataset.cellSlot);
+        });
+
+        // Quick Log Form Events
+        document.getElementById('cancelLogBtn').addEventListener('click', () => {
+          switchTab(returnTabAfterLog);
+        });
+
+        document.getElementById('glucoseValueInput').addEventListener('input', updateLiveGlucoseBanner);
+
+        document.getElementById('glucoseSlotGroup').addEventListener('click', (e) => {
+          const pill = e.target.closest('[data-slot]');
+          if (!pill) return;
+          setSelectedFormSlot(pill.dataset.slot);
+          updateLiveGlucoseBanner();
+        });
+
+        document.getElementById('glucoseForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const errBanner = document.getElementById('formErrorBanner');
+          const errText = document.getElementById('formErrorText');
+
+          const val = parseFloat(document.getElementById('glucoseValueInput').value);
+          if (isNaN(val) || val < 1.0 || val > 45.0) {
+            errText.textContent = '請輸入有效的血糖數值（1.0 – 45.0 mmol/L）';
+            errBanner.classList.remove('hidden');
+            return;
+          }
+
+          const dateVal = document.getElementById('glucoseDateInput').value;
+          const timeParsed = parseDirectTimeInput(document.getElementById('glucoseTimeInput').value);
+          if (!dateVal || !timeParsed) {
+            errText.textContent = '請輸入正確的時間格式（例如 09:00 或 0900）';
+            errBanner.classList.remove('hidden');
+            return;
+          }
+
+          errBanner.classList.add('hidden');
+          const iso = new Date(`${dateVal}T${timeParsed}:00`).toISOString();
+          const notes = document.getElementById('glucoseNotesInput').value.trim();
+
+          readings.unshift({
+            id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type: 'glucose',
+            mgDl: Math.round(val * MGDL_PER_MMOL),
+            originalValue: val.toFixed(1),
+            originalUnit: 'mmol/L',
+            slot: selectedFormSlot,
+            timestamp: iso,
+            notes,
+            isSample: false
+          });
+
+          const dt = new Date(iso);
+          selectedYear = dt.getFullYear();
+          selectedMonth = dt.getMonth();
+
+          saveState();
+          showToast(`已儲存血糖（${getSlotLabel(selectedFormSlot)}）`);
+          switchTab(returnTabAfterLog);
+        });
+
+        // Cell Bottom Sheet Modal Events
+        document.getElementById('closeSheetBtn').addEventListener('click', closeCellSheet);
+        document.getElementById('cellSheetBackdrop').addEventListener('click', closeCellSheet);
+
+        document.getElementById('sheetExistingList').addEventListener('click', (e) => {
+          const delBtn = e.target.closest('[data-delete-reading-id]');
+          if (!delBtn) return;
+          const idToDel = delBtn.dataset.deleteReadingId;
+          readings = readings.filter((r) => r.id !== idToDel);
+          saveState();
+          renderCellSheetList();
+          renderTodayView();
+          renderMonthlyView();
+          showToast('已刪除該筆血糖紀錄');
+        });
+
+        document.getElementById('sheetQuickForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!activeSheetContext) return;
+          const val = parseFloat(document.getElementById('sheetValueInput').value);
+          const timeParsed = parseDirectTimeInput(document.getElementById('sheetTimeInput').value);
+          if (isNaN(val) || val < 1.0 || val > 45.0 || !timeParsed) {
+            showToast('請輸入有效的血糖與時間（如 0900）');
+            return;
+          }
+
+          const { dateKey, slotId } = activeSheetContext;
+          const notes = document.getElementById('sheetNotesInput').value.trim();
+          const iso = new Date(`${dateKey}T${timeParsed}:00`).toISOString();
+
+          // Replace existing reading in the same date+slot if editing single record, or append
+          const existingIdx = readings.findIndex(
+            (r) =>
+              r.type === 'glucose' &&
+              toLocalDateKey(new Date(r.timestamp)) === dateKey &&
+              resolveSlot(r) === slotId
+          );
+
+          const newRecord = {
+            id: `g-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type: 'glucose',
+            mgDl: Math.round(val * MGDL_PER_MMOL),
+            originalValue: val.toFixed(1),
+            originalUnit: 'mmol/L',
+            slot: slotId,
+            timestamp: iso,
+            notes,
+            isSample: false
+          };
+
+          if (existingIdx !== -1) {
+            readings[existingIdx] = newRecord;
+          } else {
+            readings.unshift(newRecord);
+          }
+
+          saveState();
+          closeCellSheet();
+          renderTodayView();
+          renderMonthlyView();
+          showToast('已儲存血糖紀錄');
+        });
+
+        // Auto-format direct time inputs on blur
+        document.querySelectorAll('.direct-time-input').forEach((inp) => {
+          inp.addEventListener('blur', () => {
+            const parsed = parseDirectTimeInput(inp.value);
+            if (parsed) inp.value = parsed;
+          });
+        });
+
+        // Backup & Restore Sheet Events
+        document.getElementById('headerBackupBtn').addEventListener('click', openBackupSheet);
+        document.getElementById('closeBackupSheetBtn').addEventListener('click', closeBackupSheet);
+        document.getElementById('backupSheetBackdrop').addEventListener('click', closeBackupSheet);
+        document.getElementById('modalExportJsonFileBtn').addEventListener('click', exportJsonBackup);
+
+        document.getElementById('importModeMergeBtn').addEventListener('click', () => setImportMode('merge'));
+        document.getElementById('importModeReplaceBtn').addEventListener('click', () => setImportMode('replace'));
+
+        const fileInput = document.getElementById('importJsonFileInput');
+        document.getElementById('modalSelectJsonFileBtn').addEventListener('click', () => {
+          fileInput.value = '';
+          fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            try {
+              const parsed = JSON.parse(evt.target.result);
+              const incoming = Array.isArray(parsed) ? parsed : parsed.readings;
+              if (!Array.isArray(incoming)) {
+                showToast('檔案格式不正確');
+                return;
+              }
+              const validGlucose = incoming.filter((r) => r && r.type === 'glucose' && r.mgDl);
+              if (importMode === 'replace') {
+                readings = validGlucose;
+              } else {
+                const existingIds = new Set(readings.map((r) => r.id));
+                const merged = [...readings];
+                validGlucose.forEach((item) => {
+                  if (!existingIds.has(item.id)) merged.push(item);
+                });
+                readings = merged;
+              }
+              saveState();
+              closeBackupSheet();
+              renderTodayView();
+              renderMonthlyView();
+              showToast(`成功匯入 ${validGlucose.length} 筆紀錄`);
+            } catch (err) {
+              showToast('無法解析 JSON 檔案');
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      // ======================================================================
+      // INITIALIZE APP
+      // ======================================================================
+      loadState();
+      const initialRef = getReferenceTodayDate();
+      selectedYear = initialRef.getFullYear();
+      selectedMonth = initialRef.getMonth();
+      bindEvents();
+      switchTab('today');
+    })();
+  </script>
+</body>
+</html>

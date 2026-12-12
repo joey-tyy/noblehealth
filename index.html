@@ -1748,6 +1748,90 @@
     // ======================================================================
     // INITIALIZE APP
     // ======================================================================
+    function generateHomeScreenAppIcon() {
+      try {
+        const size = 512;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Blue gradient background
+        const bgGrad = ctx.createLinearGradient(0, 0, size, size);
+        bgGrad.addColorStop(0, '#2563eb');
+        bgGrad.addColorStop(1, '#1e3a8a');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, size, size);
+
+        // Subtle inner highlight ring
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, 210, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // White rounded badge card
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(96, 96, 320, 320, 76);
+        ctx.fill();
+
+        // Heart silhouette
+        ctx.fillStyle = '#1d4ed8';
+        ctx.beginPath();
+        const cx = 256;
+        const cy = 246;
+        ctx.moveTo(cx, cy + 92);
+        ctx.bezierCurveTo(cx - 125, cy + 12, cx - 125, cy - 88, cx - 54, cy - 88);
+        ctx.bezierCurveTo(cx - 16, cy - 88, cx, cy - 56, cx, cy - 42);
+        ctx.bezierCurveTo(cx, cy - 56, cx + 16, cy - 88, cx + 54, cy - 88);
+        ctx.bezierCurveTo(cx + 125, cy - 88, cx + 125, cy + 12, cx, cy + 92);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp white ECG / pulse wave across the heart
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 16;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(156, 244);
+        ctx.lineTo(206, 244);
+        ctx.lineTo(226, 202);
+        ctx.lineTo(254, 286);
+        ctx.lineTo(282, 218);
+        ctx.lineTo(302, 244);
+        ctx.lineTo(356, 244);
+        ctx.stroke();
+
+        // Sky-blue glucose droplet badge at bottom-right of white card
+        ctx.fillStyle = '#0ea5e9';
+        ctx.beginPath();
+        const dx = 348;
+        const dy = 342;
+        ctx.moveTo(dx, dy - 38);
+        ctx.bezierCurveTo(dx + 32, dy + 2, dx + 32, dy + 34, dx, dy + 34);
+        ctx.bezierCurveTo(dx - 32, dy + 34, dx - 32, dy + 2, dx, dy - 38);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        const pngDataUrl = canvas.toDataURL('image/png');
+        const touchIcon = document.getElementById('appleTouchIcon');
+        const favIcon = document.getElementById('appFavicon');
+        if (touchIcon) touchIcon.setAttribute('href', pngDataUrl);
+        if (favIcon) favIcon.setAttribute('href', pngDataUrl);
+      } catch (e) {
+        // Ignore canvas icon generation issues
+      }
+    }
+
+    generateHomeScreenAppIcon();
+
     const initialRef = getReferenceTodayDate();
     selectedYear = initialRef.getFullYear();
     selectedMonth = initialRef.getMonth();
